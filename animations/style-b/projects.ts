@@ -14,7 +14,6 @@ export function animateProjectsB(root: HTMLElement, onNav: (n: CarouselNav) => v
   const q = gsap.utils.selector(root);
   const stage = root.querySelector<HTMLElement>("[data-stage]")!;
   const cards = q("[data-card]") as HTMLElement[];
-  const inners = cards.map((c) => c.querySelector<HTMLElement>("[data-card-inner]")!);
   const dims = cards.map((c) => c.querySelector<HTMLElement>("[data-dim]")!);
   const medias = cards.map((c) => c.querySelector<HTMLElement>("[data-media]"));
   const last = cards.length - 1;
@@ -24,33 +23,58 @@ export function animateProjectsB(root: HTMLElement, onNav: (n: CarouselNav) => v
   let target = 0;
   let unit = 500; // horizontal distance between the centre card and its neighbour
   let reported = -1;
+  const hiddenFlags = cards.map(() => false);
+  const lastZ = cards.map(() => -1);
 
   const measure = () => {
+    if (!cards.length) return;
     unit = cards[0].offsetWidth * (window.innerWidth < 640 ? 0.9 : 0.8);
   };
 
   const render = () => {
     const p = state.pos;
-    cards.forEach((card, i) => {
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
       const d = i - p;
       const a = Math.abs(d);
+
+      if (a > 2.6) {
+        if (!hiddenFlags[i]) {
+          hiddenFlags[i] = true;
+          card.style.opacity = "0";
+          card.style.visibility = "hidden";
+        }
+        continue;
+      }
+
+      if (hiddenFlags[i]) {
+        hiddenFlags[i] = false;
+        card.style.visibility = "visible";
+      }
+
       const s = Math.sign(d);
       const near = Math.min(a, 1);
       const far = Math.min(Math.max(a - 1, 0), 1);
+      const x = s * unit * (near + 0.5 * far + 0.3 * Math.max(a - 2, 0));
+      const scale = 1 - 0.16 * near - 0.08 * far;
+      const rotY = -s * (near * 16 + far * 4);
+      const z = 50 - Math.round(a * 10);
+      const alpha = 1 - far * 0.5;
 
-      gsap.set(card, {
-        x: s * unit * (near + 0.5 * far + 0.3 * Math.max(a - 2, 0)),
-        scale: 1 - 0.16 * near - 0.08 * far,
-        rotationY: -s * (near * 16 + far * 4),
-        transformPerspective: 1600,
-        zIndex: 50 - Math.round(a * 10),
-        autoAlpha: a > 2.6 ? 0 : 1 - far * 0.5,
-      });
-      gsap.set(dims[i], { opacity: near * 0.5 + far * 0.25 });
-      const blur = calm.matches ? 0 : near * 1.6 + far * 1.2;
-      gsap.set(inners[i], { filter: blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none" });
-      if (medias[i]) gsap.set(medias[i], { x: gsap.utils.clamp(-1.5, 1.5, -d) * 22 });
-    });
+      card.style.transform = `perspective(1600px) translate3d(${x.toFixed(1)}px, 0, 0) scale(${scale.toFixed(4)}) rotateY(${rotY.toFixed(2)}deg)`;
+      card.style.opacity = alpha.toFixed(3);
+      if (lastZ[i] !== z) {
+        lastZ[i] = z;
+        card.style.zIndex = String(z);
+      }
+
+      dims[i].style.opacity = (near * 0.5 + far * 0.25).toFixed(3);
+      const media = medias[i];
+      if (media) {
+        const mx = Math.max(-1.5, Math.min(1.5, -d)) * 22;
+        media.style.transform = `translate3d(${mx.toFixed(1)}px, 0, 0)`;
+      }
+    }
   };
 
   const setActive = (i: number) => {

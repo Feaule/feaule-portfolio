@@ -1,13 +1,15 @@
 "use client";
 import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useGSAP } from "@/lib/gsap";
 import { projects } from "@/data/projects";
 import { profile } from "@/data/profile";
 import { animateProjectsB, type CarouselApi, type CarouselNav } from "@/animations/style-b/projects";
 import ProjectArt from "./ProjectArt";
-import ProjectDialog from "./ProjectDialog";
 import EditingThumbs from "./EditingThumbs";
+
+const ProjectDialog = dynamic(() => import("./ProjectDialog"), { ssr: false });
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -157,11 +159,13 @@ export default function Projects() {
         </article>
       </div>
 
-      <ProjectDialog
-        project={projects.find((p) => p.slug === open?.slug) ?? null}
-        origin={open?.rect ?? null}
-        onClose={() => setOpen(null)}
-      />
+      {open && (
+        <ProjectDialog
+          project={projects.find((p) => p.slug === open.slug) ?? null}
+          origin={open.rect}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </section>
   );
 }
