@@ -56,7 +56,10 @@ export function animateAboutB(root: HTMLElement) {
     };
 
     const holo = gsap
-      .timeline({ scrollTrigger: { trigger: root, start: revealStart, once: true, invalidateOnRefresh: true } })
+      .timeline({
+        scrollTrigger: { trigger: root, start: revealStart, once: true, invalidateOnRefresh: true },
+        onComplete: () => { cubes.replaceChildren(); },
+      })
       .set(scan, { opacity: 1 }, 0)
       .to([img, fx], { clipPath: SHOWN, duration: DUR, ease: SCAN_EASE }, 0)
       .to(scan, { y: () => frame.offsetHeight, duration: DUR, ease: SCAN_EASE }, 0)
@@ -109,6 +112,7 @@ export function animateAboutB(root: HTMLElement) {
     const count = frame.offsetWidth > 420 ? 20 : 12;
     const BAND = 6; // sebaran vertikal di sekitar garis (% tinggi foto). Kecil = lebih rapat ke garis.
 
+    const frag = document.createDocumentFragment();
     for (let i = 0; i < count; i++) {
       const t = (i + Math.random() * 0.8) / count; // waktu lahir (0..1), tersebar merata
       const top = gsap.utils.clamp(0, 100, scanEase(t) * 100 + gsap.utils.random(-BAND, BAND));
@@ -121,7 +125,7 @@ export function animateAboutB(root: HTMLElement) {
         (filled
           ? "background:color-mix(in srgb, var(--accent) 35%, transparent);"
           : "border:1px solid var(--accent);");
-      cubes.appendChild(box);
+      frag.appendChild(box);
       gsap.set(box, { xPercent: -50, yPercent: -50, scale: 0, opacity: 0 });
 
       const peak = gsap.utils.random(0.8, 1.4);
@@ -132,6 +136,7 @@ export function animateAboutB(root: HTMLElement) {
         .to(box, { scale: 0, opacity: 0, duration: 0.25, ease: "power2.in" });
       holo.add(life, t * DUR);
     }
+    cubes.appendChild(frag);
 
     // Satu tombol untuk mempercepat atau memperlambat seluruh animasi hologram.
     holo.timeScale(SPEED);

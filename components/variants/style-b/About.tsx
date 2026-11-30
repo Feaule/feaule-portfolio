@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import { useGSAP } from "@/lib/gsap";
 import { profile } from "@/data/profile";
@@ -22,37 +22,115 @@ const GREETINGS = [
 
 export default function About() {
   const root = useRef<HTMLElement>(null);
-  const [greeting, setGreeting] = useState(GREETINGS[0]);
+  const greetingRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const target = greetingRef.current;
+    const section = root.current;
+    if (!target || !section) return;
 
     let index = 0;
-    let timer: ReturnType<typeof setTimeout>;
+    let chars = Array.from(GREETINGS[0]);
+    let position = chars.length;
+    let mode: "hold" | "erase" | "type" = "hold";
+    let timer = 0;
+    let deadline = 0;
+    let remaining = 4000;
+    let inView = false;
+    let tabVisible = !document.hidden;
 
-    const type = (chars: string[], position = 0) => {
+    const clearTimer = () => {
+      if (timer) {
+        window.clearTimeout(timer);
+        timer = 0;
+      }
+      if (deadline) {
+        remaining = Math.max(0, deadline - performance.now());
+        deadline = 0;
+      }
+    };
+
+    const schedule = (delay: number) => {
+      if (timer) {
+        window.clearTimeout(timer);
+        timer = 0;
+      }
+      remaining = Math.max(0, delay);
+      if (!inView || !tabVisible) {
+        deadline = 0;
+        return;
+      }
+      deadline = performance.now() + remaining;
+      timer = window.setTimeout(step, remaining);
+    };
+
+    const step = () => {
+      timer = 0;
+      deadline = 0;
+      remaining = 0;
+      if (!inView || !tabVisible) return;
+
+      if (mode === "hold") {
+        mode = "erase";
+        schedule(40);
+        return;
+      }
+
+      if (mode === "erase") {
+        if (position <= 0) {
+          index = (index + 1) % GREETINGS.length;
+          chars = Array.from(GREETINGS[index]);
+          position = 0;
+          mode = "type";
+          schedule(65);
+          return;
+        }
+        position -= 1;
+        target.textContent = chars.slice(0, position).join("");
+        schedule(40);
+        return;
+      }
+
+      // mode === "type"
+      position += 1;
+      target.textContent = chars.slice(0, position).join("");
       if (position >= chars.length) {
-        timer = setTimeout(erase, 3000);
-        return;
+        mode = "hold";
+        schedule(3000);
+      } else {
+        schedule(65);
       }
-
-      setGreeting(chars.slice(0, position + 1).join(""));
-      timer = setTimeout(() => type(chars, position + 1), 65);
     };
 
-    const erase = (position = Array.from(GREETINGS[index]).length) => {
-      if (position <= 0) {
-        index = (index + 1) % GREETINGS.length;
-        type(Array.from(GREETINGS[index]));
-        return;
+    const sync = () => {
+      if (inView && tabVisible) {
+        if (!timer) schedule(remaining);
+      } else {
+        clearTimer();
       }
-
-      setGreeting(Array.from(GREETINGS[index]).slice(0, position - 1).join(""));
-      timer = setTimeout(() => erase(position - 1), 40);
     };
 
-    timer = setTimeout(erase, 4000);
-    return () => clearTimeout(timer);
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting;
+        sync();
+      },
+      { threshold: 0.05 },
+    );
+    io.observe(section);
+
+    const onVis = () => {
+      tabVisible = !document.hidden;
+      sync();
+    };
+    document.addEventListener("visibilitychange", onVis);
+
+    return () => {
+      clearTimer();
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, []);
 
   useGSAP(
@@ -130,7 +208,7 @@ export default function About() {
           <div className="flex flex-col gap-10 md:gap-12">
             <div>
               <h3 data-fade aria-label="Greetings in Spanish, Indonesian, English, Mandarin, and Japanese" className="font-lab text-2xl font-bold leading-tight md:text-3xl">
-                <span aria-hidden="true">{greeting}<span className="ml-0.5 inline-block h-[1em] translate-y-[0.15em] border-r-2 border-accent motion-safe:animate-pulse" /></span>
+                <span aria-hidden="true"><span ref={greetingRef}>{GREETINGS[0]}</span><span className="ml-0.5 inline-block h-[1em] translate-y-[0.15em] border-r-2 border-accent motion-safe:animate-pulse" /></span>
               </h3>
               {profile.about.intro.map((paragraph) => (
                 <p key={paragraph} data-fade className="mt-4 max-w-2xl text-lg leading-relaxed text-soft">{paragraph}</p>

@@ -36,16 +36,27 @@ export function animateHeroB(root: HTMLElement) {
         duration: 4.5, repeat: -1, yoyo: true, ease: "power1.inOut",
       }),
     );
-    ScrollTrigger.create({
+    let heroInView = false;
+    const syncLoops = () => {
+      const pause = !heroInView || document.hidden;
+      loops.forEach((a) => a.paused(pause));
+    };
+    const loopsST = ScrollTrigger.create({
       trigger: root, start: "top bottom", end: "bottom top",
-      onToggle: (self) => loops.forEach((a) => a.paused(!self.isActive)),
+      onToggle: (self) => { heroInView = self.isActive; syncLoops(); },
+      onRefresh: (self) => { heroInView = self.isActive; syncLoops(); },
     });
+    heroInView = loopsST.isActive;
+    syncLoops();
+    document.addEventListener("visibilitychange", syncLoops);
 
-    // ── Scroll: camera dolly + per-layer parallax (transform only, no pin)
-    const scrub = { trigger: root, start: "top top", end: "bottom top", scrub: true };
-    gsap.to(camera, { scale: 1.2, ease: "none", scrollTrigger: scrub });
+    // ── Scroll: camera dolly + per-layer parallax (single ScrollTrigger)
+    const scrubTl = gsap.timeline({
+      scrollTrigger: { trigger: root, start: "top top", end: "bottom top", scrub: true },
+    });
+    scrubTl.to(camera, { scale: 1.2, ease: "none" }, 0);
     layers.forEach((el) => {
-      gsap.to(el, { yPercent: -Number(el.dataset.depth) * 22, ease: "none", scrollTrigger: scrub });
+      scrubTl.to(el, { yPercent: -Number(el.dataset.depth) * 22, ease: "none" }, 0);
     });
 
     // ── Pointer camera + title letter hops (fine pointers only)
@@ -59,13 +70,33 @@ export function animateHeroB(root: HTMLElement) {
       const rotY = gsap.quickTo(camera, "rotationY", { duration: 1, ease: "power3" });
       const rotX = gsap.quickTo(camera, "rotationX", { duration: 1, ease: "power3" });
 
-      const onMove = (e: PointerEvent) => {
-        const nx = e.clientX / window.innerWidth - 0.5;
-        const ny = e.clientY / window.innerHeight - 0.5;
+      let vw = window.innerWidth;
+      let vh = window.innerHeight;
+      let frame = 0;
+      let lastX = 0;
+      let lastY = 0;
+
+      const onResize = () => {
+        vw = window.innerWidth;
+        vh = window.innerHeight;
+      };
+      const applyPointer = () => {
+        frame = 0;
+        const nx = lastX / vw - 0.5;
+        const ny = lastY / vh - 0.5;
         setters.forEach((s) => { s.x(-nx * s.depth * 70); s.y(-ny * s.depth * 50); });
         rotY(nx * 7); rotX(-ny * 5);
       };
+      const onMove = (e: PointerEvent) => {
+        lastX = e.clientX;
+        lastY = e.clientY;
+        if (!frame) frame = window.requestAnimationFrame(applyPointer);
+      };
       const onLeave = () => {
+        if (frame) {
+          window.cancelAnimationFrame(frame);
+          frame = 0;
+        }
         setters.forEach((s) => { s.x(0); s.y(0); });
         rotY(0); rotX(0);
       };
@@ -73,17 +104,24 @@ export function animateHeroB(root: HTMLElement) {
         const c = (e.target as Element).closest(".char");
         if (c) gsap.fromTo(c, { y: 0, rotate: 0 }, { y: -18, rotate: gsap.utils.random(-14, 14), duration: 0.22, yoyo: true, repeat: 1, ease: "power2.out", overwrite: "auto" });
       };
-      root.addEventListener("pointermove", onMove);
-      root.addEventListener("pointerleave", onLeave);
-      root.addEventListener("pointerover", onHop);
+      window.addEventListener("resize", onResize, { passive: true });
+      root.addEventListener("pointermove", onMove, { passive: true });
+      root.addEventListener("pointerleave", onLeave, { passive: true });
+      root.addEventListener("pointerover", onHop, { passive: true });
       return () => {
+        if (frame) window.cancelAnimationFrame(frame);
+        window.removeEventListener("resize", onResize);
         root.removeEventListener("pointermove", onMove);
         root.removeEventListener("pointerleave", onLeave);
         root.removeEventListener("pointerover", onHop);
       };
     });
 
-    return () => { mmPointer.revert(); split.revert(); };
+    return () => {
+      document.removeEventListener("visibilitychange", syncLoops);
+      mmPointer.revert();
+      split.revert();
+    };
   });
 
   return { revert: () => mm.revert() };
