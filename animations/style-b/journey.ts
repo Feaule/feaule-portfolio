@@ -1,4 +1,5 @@
-import { gsap, ScrollTrigger } from "@/lib/gsap";
+import { gsap } from "@/lib/gsap";
+import { ScrollTrigger } from "@/lib/gsap-scroll";
 
 // Pinned horizontal scrub only on tablet/desktop with motion allowed.
 // Mobile and reduced motion use native horizontal scrolling (CSS scroll-snap).

@@ -1,4 +1,5 @@
-import { gsap, SplitText, MQ } from "@/lib/gsap";
+import { gsap, MQ } from "@/lib/gsap";
+import { SplitText } from "@/lib/gsap-split";
 
 /** The "composition": 3 seconds at 24 fps, like a short AE comp. */
 const FPS = 24;

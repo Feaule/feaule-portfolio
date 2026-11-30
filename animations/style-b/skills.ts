@@ -1,4 +1,5 @@
-import { gsap, SplitText, MQ } from "@/lib/gsap";
+import { gsap, MQ } from "@/lib/gsap";
+import { SplitText } from "@/lib/gsap-split";
 
 /**
  * Style B skills ("Motion Lab" workbench). Moderate and one-shot:

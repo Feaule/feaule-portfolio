@@ -1,48 +1,60 @@
 "use client";
-import { useRef } from "react";
-import { gsap, useGSAP, MQ } from "@/lib/gsap";
+import { useEffect, useRef } from "react";
 
 /**
- * Decorative ring that trails the pointer. The native cursor stays visible.
- * Only mounts its behaviour on fine pointers with motion allowed.
+ * Decorative ring that trails the pointer. This deliberately uses a batched
+ * DOM write instead of GSAP so the site-wide enhancement has no animation
+ * library dependency of its own.
  */
 export default function CustomCursor() {
   const ring = useRef<HTMLDivElement>(null);
 
-  useGSAP(() => {
-    const mm = gsap.matchMedia();
-    mm.add(`(hover: hover) and (pointer: fine) and ${MQ.motionOk}`, () => {
-      const el = ring.current!;
-      gsap.set(el, { xPercent: -50, yPercent: -50, opacity: 0 });
-      const x = gsap.quickTo(el, "x", { duration: 0.35, ease: "power3" });
-      const y = gsap.quickTo(el, "y", { duration: 0.35, ease: "power3" });
+  useEffect(() => {
+    const media = window.matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    if (!media.matches) return;
 
-      const move = (e: PointerEvent) => {
-        x(e.clientX); y(e.clientY);
-        gsap.to(el, { opacity: 1, duration: 0.2, overwrite: "auto" });
-      };
-      const over = (e: PointerEvent) => {
-        const hot = (e.target as Element).closest("a, button, [data-cursor]");
-        gsap.to(el, { scale: hot ? 1.8 : 1, duration: 0.25 });
-      };
-      const leave = () => gsap.to(el, { opacity: 0, duration: 0.2 });
+    const el = ring.current;
+    if (!el) return;
 
-      window.addEventListener("pointermove", move);
-      window.addEventListener("pointerover", over);
-      document.documentElement.addEventListener("pointerleave", leave);
-      return () => {
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerover", over);
-        document.documentElement.removeEventListener("pointerleave", leave);
-      };
-    });
-  }, { scope: ring });
+    let frame = 0;
+    let x = 0;
+    let y = 0;
+    let scale = 1;
+    const paint = () => {
+      frame = 0;
+      el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(${scale})`;
+    };
+    const schedulePaint = () => {
+      if (!frame) frame = window.requestAnimationFrame(paint);
+    };
+    const move = (event: PointerEvent) => {
+      x = event.clientX;
+      y = event.clientY;
+      el.style.opacity = "1";
+      schedulePaint();
+    };
+    const over = (event: PointerEvent) => {
+      scale = (event.target as Element).closest("a, button, [data-cursor]") ? 1.8 : 1;
+      schedulePaint();
+    };
+    const leave = () => { el.style.opacity = "0"; };
+
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerover", over, { passive: true });
+    document.documentElement.addEventListener("pointerleave", leave);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerover", over);
+      document.documentElement.removeEventListener("pointerleave", leave);
+    };
+  }, []);
 
   return (
     <div
       ref={ring}
       aria-hidden="true"
-      className="pointer-events-none fixed left-0 top-0 z-[90] size-8 rounded-full border border-accent opacity-0 mix-blend-difference"
+      className="pointer-events-none fixed left-0 top-0 z-[90] size-8 rounded-full border border-accent opacity-0 mix-blend-difference transition-[opacity,transform] duration-300 ease-out"
     />
   );
 }

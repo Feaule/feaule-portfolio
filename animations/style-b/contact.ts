@@ -1,4 +1,5 @@
 import { gsap, MQ } from "@/lib/gsap";
+import "@/lib/gsap-scroll";
 
 /**
  * Style B footer/contact: items fade up in a quiet stagger, and the big

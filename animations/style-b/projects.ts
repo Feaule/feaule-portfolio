@@ -1,4 +1,5 @@
-import { gsap, SplitText, MQ } from "@/lib/gsap";
+import { gsap, MQ } from "@/lib/gsap";
+import { SplitText } from "@/lib/gsap-split";
 
 export type CarouselNav = { index: number; atStart: boolean; atEnd: boolean };
 export type CarouselApi = { goTo: (i: number) => void; step: (dir: 1 | -1) => void; revert: () => void };

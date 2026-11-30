@@ -1,4 +1,5 @@
-import { gsap, SplitText, MQ } from "@/lib/gsap";
+import { gsap, MQ } from "@/lib/gsap";
+import { SplitText } from "@/lib/gsap-split";
 // Hologram foto mulai saat sekian porsi section About terlihat di layar (0–1).
 const REVEAL_AT = 0.4;
 /**

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
-import CustomCursor from "@/components/shared/CustomCursor";
+import ClientEnhancements from "@/components/shared/ClientEnhancements";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         {children}
-        <CustomCursor />
+        <ClientEnhancements />
       </body>
     </html>
   );

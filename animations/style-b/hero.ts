@@ -1,4 +1,7 @@
-import { gsap, ScrollTrigger, SplitText, MQ } from "@/lib/gsap";
+import { gsap, MQ } from "@/lib/gsap";
+import { ScrollTrigger } from "@/lib/gsap-scroll";
+import { SplitText } from "@/lib/gsap-split";
+import "@/lib/gsap-motion-path";
 
 /**
  * Style B hero: shape layers on a "camera" that reacts to the pointer and
