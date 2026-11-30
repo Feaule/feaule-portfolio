@@ -37,14 +37,14 @@ export function animateJourney(root: HTMLElement) {
 
     let centers: number[] = [];
     let trackWidth = 1;
+    let maxDistance = 1;
     let introduced = false; // false = semua tahap tersembunyi (sebelum intro)
     let lastP = 0;
-
-    const distance = () => Math.max(1, track.scrollWidth - viewport.clientWidth);
-    const scrollLength = () => Math.round(vh() * SCREENS_PER_STEP * (items.length - 1));
+    let lastActive = -2;
 
     const measure = () => {
-      trackWidth = track.scrollWidth;
+      trackWidth = Math.max(1, track.scrollWidth);
+      maxDistance = Math.max(1, trackWidth - viewport.clientWidth);
       centers = markers.map((m, i) => items[i].offsetLeft + m.offsetLeft + m.offsetWidth / 2);
     };
 
@@ -54,15 +54,21 @@ export function animateJourney(root: HTMLElement) {
       const pos = p * (items.length - 1);
       const i = Math.min(Math.floor(pos), items.length - 2);
       const x = centers[i] + (centers[i + 1] - centers[i]) * (pos - i);
-      gsap.set(playhead, { x });
-      gsap.set(fill, { scaleX: x / trackWidth });
+      playhead.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
+      fill.style.transform = `scaleX(${(x / trackWidth).toFixed(4)})`;
       const active = introduced ? Math.round(pos) : -1;
-      items.forEach((li, idx) => {
-        li.dataset.state = idx < active ? "past" : idx === active ? "active" : "future";
-      });
+      if (active !== lastActive) {
+        lastActive = active;
+        for (let idx = 0; idx < items.length; idx++) {
+          const nextState = idx < active ? "past" : idx === active ? "active" : "future";
+          if (items[idx].dataset.state !== nextState) {
+            items[idx].dataset.state = nextState;
+          }
+        }
+      }
     };
 
-    gsap.set(playhead, { opacity: 0 });
+    playhead.style.opacity = "0";
     measure();
     sync(0);
 
@@ -70,9 +76,11 @@ export function animateJourney(root: HTMLElement) {
     const proxy = { p: 0 };
     const apply = () => {
       const e = gsap.utils.clamp(0, 1, proxy.p);
-      gsap.set(track, { x: -distance() * e });
+      track.style.transform = `translate3d(${(-maxDistance * e).toFixed(1)}px, 0, 0)`;
       sync(e);
     };
+
+    const scrollLength = () => Math.round(vh() * SCREENS_PER_STEP * (items.length - 1));
 
     const tween = gsap.to(proxy, {
       p: 1,
@@ -118,15 +126,24 @@ export function animateJourney(root: HTMLElement) {
     //    ke nilai normal di batas pin, jadi tidak ada lompatan posisi.
     let enter = 0;
     let leave = 0;
+    let lastContentOpacity = "";
+    let lastContentTransform = "";
+    if (content) content.style.transformOrigin = "50% 40%";
     const paint = () => {
       if (!content) return;
       const e = enterEase(enter);
       const l = leaveEase(leave);
-      gsap.set(content, {
-        opacity: (ENTER_OPACITY + (1 - ENTER_OPACITY) * e) * (1 - (1 - LEAVE_OPACITY) * l),
-        scale: (0.97 + 0.03 * e) * (1 - 0.03 * l),
-        transformOrigin: "50% 40%",
-      });
+      const opacity = ((ENTER_OPACITY + (1 - ENTER_OPACITY) * e) * (1 - (1 - LEAVE_OPACITY) * l)).toFixed(3);
+      const scale = (0.97 + 0.03 * e) * (1 - 0.03 * l);
+      const transform = Math.abs(scale - 1) < 0.0005 ? "none" : `scale(${scale.toFixed(4)})`;
+      if (opacity !== lastContentOpacity) {
+        lastContentOpacity = opacity;
+        content.style.opacity = opacity;
+      }
+      if (transform !== lastContentTransform) {
+        lastContentTransform = transform;
+        content.style.transform = transform;
+      }
     };
     const enterST = ScrollTrigger.create({
       start: () => st.start - vh() * 0.9,
@@ -144,15 +161,25 @@ export function animateJourney(root: HTMLElement) {
     leave = leaveST.progress;
     paint();
 
-    document.fonts?.ready.then(() => {
-      if (alive) ScrollTrigger.refresh();
-    });
+    if (document.fonts && document.fonts.status !== "loaded") {
+      document.fonts.ready.then(() => {
+        if (alive) ScrollTrigger.refresh();
+      });
+    }
 
     return () => {
       viewport.style.overflowX = "";
       viewport.setAttribute("tabindex", "0");
+      track.style.transform = "";
+      fill.style.transform = "";
+      playhead.style.transform = "";
+      playhead.style.opacity = "";
       items.forEach((li) => li.removeAttribute("data-state"));
-      if (content) gsap.set(content, { clearProps: "opacity,transform" });
+      if (content) {
+        content.style.opacity = "";
+        content.style.transform = "";
+        content.style.transformOrigin = "";
+      }
     };
   });
 
